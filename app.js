@@ -67,36 +67,52 @@ async function startScraper() {
   await sleep(2000);
 
   // Click login button
-  log('Looking for login button...');
-  const loginSelectors = ['[data-testid="login-btn"]','button[class*="login"]','a[href*="login"]','.login-button','button[class*="sign"]'];
-  for (const sel of loginSelectors) {
-    try { const el = await page.$(sel); if (el) { await el.click(); break; } } catch (_) {}
-  }
-  await sleep(1500);
+  log('Clicking login button...');
+  try {
+    await page.click('a[href*="login"], [data-op="login"], button[class*="login"]');
+  } catch (_) {}
+  await sleep(2000);
 
-  // Fill phone number
-  log('Filling in phone number...');
-  const phoneSelectors = ['input[type="tel"]','input[name="phone"]','input[name="mobile"]','input[placeholder*="phone"]','input[placeholder*="Phone"]','input[placeholder*="number"]','#phone','#mobile'];
-  for (const sel of phoneSelectors) {
-    try {
-      const el = await page.$(sel);
-      if (el) { await el.type(CONFIG.phone, { delay: 60 }); break; }
-    } catch (_) {}
-  }
-  await sleep(500);
+  const allFrames = () => [page, ...page.frames()];
+  let loginFrame = null;
 
-  // Fill password
-  const passSelectors = ['input[type="password"]','input[name="password"]','#password'];
-  for (const sel of passSelectors) {
-    try {
-      const el = await page.$(sel);
-      if (el) { await el.type(CONFIG.password, { delay: 50 }); break; }
-    } catch (_) {}
+  // Login form loads inside an iframe — search all frames
+  log('Waiting for login form (iframe search)...');
+  for (let attempt = 0; attempt < 10; attempt++) {
+    for (const frame of allFrames()) {
+      try {
+        const el = await frame.$('input[placeholder="Mobile Number"]');
+        if (el) { loginFrame = frame; break; }
+      } catch (_) {}
+    }
+    if (loginFrame) break;
+    if (attempt === 3) {
+      await page.goto('https://www.football.com/ng/m/independent_login', { waitUntil: 'networkidle2', timeout: 15000 }).catch(()=>{});
+    }
+    await sleep(1500);
   }
-  await sleep(500);
+  loginFrame = loginFrame || page;
 
-  // Submit login
-  const submitSelectors = ['button[type="submit"]','button[class*="login"]','input[type="submit"]'];
+  // Fill phone — exact selector from DevTools inspection
+  log('Filling phone number...');
+  try {
+    await loginFrame.waitForSelector('input[placeholder="Mobile Number"]', { timeout: 8000 });
+    await loginFrame.click('input[placeholder="Mobile Number"]');
+    await loginFrame.type('input[placeholder="Mobile Number"]', CONFIG.phone, { delay: 80 });
+    log('Phone filled OK.');
+  } catch (e) { log('Phone error: ' + e.message); }
+  await sleep(600);
+
+  // Fill password — inside data-op="login-pswd" wrapper
+  log('Filling password...');
+  try {
+    const passInput = await loginFrame.$('[data-op="login-pswd"] input, input[type="password"]');
+    if (passInput) { await passInput.click(); await passInput.type(CONFIG.password, { delay: 60 }); log('Password filled OK.'); }
+  } catch (e) { log('Password error: ' + e.message); }
+  await sleep(600);
+
+  // Submit — exact selector from DevTools: data-op="login-btn"
+  const submitSelectors = ['[data-op="login-btn"]', 'button.login-btn', 'button[type="submit"]'];
   for (const sel of submitSelectors) {
     try { const el = await page.$(sel); if (el) { await el.click(); break; } } catch (_) {}
   }
