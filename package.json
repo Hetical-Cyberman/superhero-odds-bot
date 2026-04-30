@@ -1,0 +1,17 @@
+{
+  "name": "superhero-odds-bot",
+  "version": "2.0.0",
+  "description": "Super Hero crash game odds recorder — cloud edition",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "jspdf": "^2.5.1",
+    "puppeteer": "^21.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
